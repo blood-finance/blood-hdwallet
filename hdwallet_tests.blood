@@ -1,0 +1,547 @@
+namespace blood_hdwallet
+
+priv fn hex_bytes(s: str) -> Vec<u8> fails { std.Malformed } {
+    std.enc.hex_decode_vec(s)?
+}
+
+priv fn hex32(s: str) -> [u8; 32] fails { std.Malformed } {
+    let v: Vec<u8> = std.enc.hex_decode_vec(s)?
+    assert v.len() == 32
+    let out: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        out[i] = v[i]
+    }
+    out
+}
+
+priv fn hex33(s: str) -> [u8; 33] fails { std.Malformed } {
+    let v: Vec<u8> = std.enc.hex_decode_vec(s)?
+    assert v.len() == 33
+    let out: [u8; 33] = [0u8; 33]
+    for i in 0..33 {
+        out[i] = v[i]
+    }
+    out
+}
+
+priv fn hex64(s: str) -> [u8; 64] fails { std.Malformed } {
+    let v: Vec<u8> = std.enc.hex_decode_vec(s)?
+    assert v.len() == 64
+    let out: [u8; 64] = [0u8; 64]
+    for i in 0..64 {
+        out[i] = v[i]
+    }
+    out
+}
+
+priv fn assert_err<T>(res: Result<T, Error>, want: Error) {
+    match res {
+        .Ok(_) => assert false
+        .Err(e) => assert e == want
+    }
+}
+
+test "BIP-32 official Test Vector 1 (exact xprv & xpub across all 6 chains)" {
+    let seed: Vec<u8> = hex_bytes("000102030405060708090a0b0c0d0e0f")?
+    let m: ExtendedPrivKey = master_from_seed(seed)?
+
+    let paths: [str; 6] = [
+        "m",
+        "m/0'",
+        "m/0'/1",
+        "m/0'/1/2'",
+        "m/0'/1/2'/2",
+        "m/0'/1/2'/2/1000000000",
+    ]
+    let want_xprvs: [str; 6] = [
+        "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
+        "xprv9uHRZZhk6KAJC1avXpDAp4MDc3sQKNxDiPvvkX8Br5ngLNv1TxvUxt4cV1rGL5hj6KCesnDYUhd7oWgT11eZG7XnxHrnYeSvkzY7d2bhkJ7",
+        "xprv9wTYmMFdV23N2TdNG573QoEsfRrWKQgWeibmLntzniatZvR9BmLnvSxqu53Kw1UmYPxLgboyZQaXwTCg8MSY3H2EU4pWcQDnRnrVA1xe8fs",
+        "xprv9z4pot5VBttmtdRTWfWQmoH1taj2axGVzFqSb8C9xaxKymcFzXBDptWmT7FwuEzG3ryjH4ktypQSAewRiNMjANTtpgP4mLTj34bhnZX7UiM",
+        "xprvA2JDeKCSNNZky6uBCviVfJSKyQ1mDYahRjijr5idH2WwLsEd4Hsb2Tyh8RfQMuPh7f7RtyzTtdrbdqqsunu5Mm3wDvUAKRHSC34sJ7in334",
+        "xprvA41z7zogVVwxVSgdKUHDy1SKmdb533PjDz7J6N6mV6uS3ze1ai8FHa8kmHScGpWmj4WggLyQjgPie1rFSruoUihUZREPSL39UNdE3BBDu76",
+    ]
+    let want_xpubs: [str; 6] = [
+        "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8",
+        "xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw",
+        "xpub6ASuArnXKPbfEwhqN6e3mwBcDTgzisQN1wXN9BJcM47sSikHjJf3UFHKkNAWbWMiGj7Wf5uMash7SyYq527Hqck2AxYysAA7xmALppuCkwQ",
+        "xpub6D4BDPcP2GT577Vvch3R8wDkScZWzQzMMUm3PWbmWvVJrZwQY4VUNgqFJPMM3No2dFDFGTsxxpG5uJh7n7epu4trkrX7x7DogT5Uv6fcLW5",
+        "xpub6FHa3pjLCk84BayeJxFW2SP4XRrFd1JYnxeLeU8EqN3vDfZmbqBqaGJAyiLjTAwm6ZLRQUMv1ZACTj37sR62cfN7fe5JnJ7dh8zL4fiyLHV",
+        "xpub6H1LXWLaKsWFhvm6RVpEL9P4KfRZSW7abD2ttkWP3SSQvnyA8FSVqNTEcYFgJS2UaFcxupHiYkro49S8yGasTvXEYBVPamhGW6cFJodrTHy",
+    ]
+
+    for i in 0..6 {
+        let derived: ExtendedPrivKey = derive_path(m, paths[i])?
+        assert derived.depth == i.to_u8()
+        let xprv: str = encode_xprv(derived)?
+        let pub_k: ExtendedPubKey = derived.neuter()?
+        let xpub: str = encode_xpub(pub_k)?
+        assert xprv == want_xprvs[i]
+        assert xpub == want_xpubs[i]
+
+        let dec_prv: ExtendedPrivKey = decode_xprv(xprv)?
+        let dec_pub: ExtendedPubKey = decode_xpub(xpub)?
+        assert dec_prv == derived
+        assert dec_pub == pub_k
+        assert dec_prv.fingerprint()? == dec_pub.fingerprint()
+    }
+}
+
+test "BIP-32 official Test Vector 2 (64-byte seed, max non-hardened & hardened boundaries)" {
+    let seed: [u8; 64] = hex64(
+        "fffcf9f6f3f0edeae7e4e1dedbd8d5d2cfccc9c6c3c0bdbab7b4b1aeaba8a5a29f9c999693908d8a8784817e7b7875726f6c696663605d5a5754514e4b484542"
+    )?
+    let m: ExtendedPrivKey = master_from_seed(seed)?
+
+    let paths: [str; 6] = [
+        "m",
+        "m/0",
+        "m/0/2147483647'",
+        "m/0/2147483647'/1",
+        "m/0/2147483647'/1/2147483646'",
+        "m/0/2147483647'/1/2147483646'/2",
+    ]
+    let want_xprvs: [str; 6] = [
+        "xprv9s21ZrQH143K31xYSDQpPDxsXRTUcvj2iNHm5NUtrGiGG5e2DtALGdso3pGz6ssrdK4PFmM8NSpSBHNqPqm55Qn3LqFtT2emdEXVYsCzC2U",
+        "xprv9vHkqa6EV4sPZHYqZznhT2NPtPCjKuDKGY38FBWLvgaDx45zo9WQRUT3dKYnjwih2yJD9mkrocEZXo1ex8G81dwSM1fwqWpWkeS3v86pgKt",
+        "xprv9wSp6B7kry3Vj9m1zSnLvN3xH8RdsPP1Mh7fAaR7aRLcQMKTR2vidYEeEg2mUCTAwCd6vnxVrcjfy2kRgVsFawNzmjuHc2YmYRmagcEPdU9",
+        "xprv9zFnWC6h2cLgpmSA46vutJzBcfJ8yaJGg8cX1e5StJh45BBciYTRXSd25UEPVuesF9yog62tGAQtHjXajPPdbRCHuWS6T8XA2ECKADdw4Ef",
+        "xprvA1RpRA33e1JQ7ifknakTFpgNXPmW2YvmhqLQYMmrj4xJXXWYpDPS3xz7iAxn8L39njGVyuoseXzU6rcxFLJ8HFsTjSyQbLYnMpCqE2VbFWc",
+        "xprvA2nrNbFZABcdryreWet9Ea4LvTJcGsqrMzxHx98MMrotbir7yrKCEXw7nadnHM8Dq38EGfSh6dqA9QWTyefMLEcBYJUuekgW4BYPJcr9E7j",
+    ]
+    let want_xpubs: [str; 6] = [
+        "xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB",
+        "xpub69H7F5d8KSRgmmdJg2KhpAK8SR3DjMwAdkxj3ZuxV27CprR9LgpeyGmXUbC6wb7ERfvrnKZjXoUmmDznezpbZb7ap6r1D3tgFxHmwMkQTPH",
+        "xpub6ASAVgeehLbnwdqV6UKMHVzgqAG8Gr6riv3Fxxpj8ksbH9ebxaEyBLZ85ySDhKiLDBrQSARLq1uNRts8RuJiHjaDMBU4Zn9h8LZNnBC5y4a",
+        "xpub6DF8uhdarytz3FWdA8TvFSvvAh8dP3283MY7p2V4SeE2wyWmG5mg5EwVvmdMVCQcoNJxGoWaU9DCWh89LojfZ537wTfunKau47EL2dhHKon",
+        "xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL",
+        "xpub6FnCn6nSzZAw5Tw7cgR9bi15UV96gLZhjDstkXXxvCLsUXBGXPdSnLFbdpq8p9HmGsApME5hQTZ3emM2rnY5agb9rXpVGyy3bdW6EEgAtqt",
+    ]
+
+    for i in 0..6 {
+        let derived: ExtendedPrivKey = derive_path(m, paths[i])?
+        assert encode_xprv(derived)? == want_xprvs[i]
+        assert encode_xpub(derived.neuter()?)? == want_xpubs[i]
+    }
+}
+
+test "BIP-39 official PBKDF2-HMAC-SHA512 seed vectors and BIP-44 m/44'/60'/0'/0/0 derivation" {
+    let s1: [u8; 64] = mnemonic_to_seed(
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "TREZOR",
+    )?
+    assert std.enc.hex_str(s1) == "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04"
+
+    let s2: [u8; 64] = mnemonic_to_seed(
+        "legal winner thank year wave sausage worth useful legal winner thank yellow",
+        "TREZOR",
+    )?
+    assert std.enc.hex_str(s2) == "2e8905819b8723fe2c1d161860e5ee1830318dbf49a83bd451cfb8440c28bd6fa457fe1296106559a3c80937a1c1069be3a3a5bd381ee6260e8d9739fce1f607"
+
+    let s3: [u8; 64] = mnemonic_to_seed(
+        "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+        "TREZOR",
+    )?
+    assert std.enc.hex_str(s3) == "d71de856f81a8acc65e6fc851a38d4d7ec216fd0796d0a6827a3ad6ed5511a30fa280f12eb2e47ed2ac03b5c462a0358d18d69fe4f985ec81778c1b370b652a8"
+
+    let s4: [u8; 64] = mnemonic_to_seed(
+        "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
+        "TREZOR",
+    )?
+    assert std.enc.hex_str(s4) == "ac27495480225222079d7be181583751e86f571027b0497b5b5d11218e0a8a13332572917f0f8e5a589620c6f15b11c61dee327651a14c34e18231052e48c069"
+
+    // Empty passphrase + full BIP-44 Ethereum path m/44'/60'/0'/0/0
+    let s5: [u8; 64] = mnemonic_to_seed(
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "",
+    )?
+    assert std.enc.hex_str(s5) == "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4"
+
+    let master: ExtendedPrivKey = master_from_seed(s5)?
+    let eth0: ExtendedPrivKey = derive_path(master, "m/44'/60'/0'/0/0")?
+    assert std.enc.hex_32(eth0.key) == "1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727"
+    assert std.enc.hex_str(eth0.neuter()?.compressed_key) == "0237b0bb7a8288d38ed49a524b5dc98cff3eb5ca824c9f9dc0dfdb3d9cd600f299"
+    assert encode_xprv(eth0)? == "xprvA46yrWykFh3LjMHn1eqk7A8WNBt7JzJqEeBX1RNz2bx9Ditu6peK7MJWR8tfXUqPjWNuL7LwLvphdgkWShNpYXiJBuvi9agxJUWiHGHtoNk"
+    assert encode_xpub(eth0.neuter()?)? == "xpub6H6LG2We64bdwqNF7gNkUJ5EvDibiT2gbs77oonbawV86XE3eMxZf9czGQ9CPdSzsdsHLnLEjiJJEDnFMAyLrWATesaVbTYeggBXMHaFKLg"
+}
+
+test "BIP-39 entropy checksum validation for 128/160/192/224/256-bit entropy and rejection of bad lengths" {
+    let e16: Vec<u8> = hex_bytes("102132435465768798a9bacbdcedfe0f")?
+    let e20: Vec<u8> = hex_bytes("1425364758697a8b9cadbecfe0f1021324354657")?
+    let e24: Vec<u8> = hex_bytes("18293a4b5c6d7e8fa0b1c2d3e4f5061728394a5b6c7d8e9f")?
+    let e28: Vec<u8> = hex_bytes("1c2d3e4f60718293a4b5c6d7e8f90a1b2c3d4e5f708192a3b4c5d6e7")?
+    let e32: Vec<u8> = hex_bytes("2031425364758697a8b9cadbecfd0e1f30415263748596a7b8c9daebfc0d1e2f")?
+
+    assert entropy_checksum_bits(e16)? == 15u8
+    assert validate_entropy_checksum(e16, 15u8)?
+    assert !validate_entropy_checksum(e16, 14u8)?
+    assert !validate_entropy_checksum(e16, 31u8)?
+
+    assert entropy_checksum_bits(e20)? == 30u8
+    assert validate_entropy_checksum(e20, 30u8)?
+    assert !validate_entropy_checksum(e20, 29u8)?
+
+    assert entropy_checksum_bits(e24)? == 53u8
+    assert validate_entropy_checksum(e24, 53u8)?
+    assert !validate_entropy_checksum(e24, 52u8)?
+
+    assert entropy_checksum_bits(e28)? == 64u8
+    assert validate_entropy_checksum(e28, 64u8)?
+    assert !validate_entropy_checksum(e28, 65u8)?
+
+    assert entropy_checksum_bits(e32)? == 32u8
+    assert validate_entropy_checksum(e32, 32u8)?
+    assert !validate_entropy_checksum(e32, 33u8)?
+
+    let bad_lens: [u64; 8] = [0, 15, 17, 19, 23, 27, 31, 33]
+    for i in 0..8 {
+        let buf: Vec<u8> = Vec.filled(bad_lens[i], 0xAAu8)
+        assert_err(try validate_entropy_checksum(buf, 0u8), Error.InvalidEntropyLength)
+    }
+}
+
+test "RIPEMD-160 standard test vectors including 55/56-byte block padding boundaries" {
+    assert std.enc.hex_str(ripemd160("")) == "9c1185a5c5e9fc54612808977ee8f548b2258d31"
+    assert std.enc.hex_str(ripemd160("a")) == "0bdc9d2d256b3ee9daae347be6f4dc835a467ffe"
+    assert std.enc.hex_str(ripemd160("abc")) == "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc"
+    assert std.enc.hex_str(ripemd160("message digest")) == "5d0689ef49d2fae572b881b123a85ffa21595f36"
+    assert std.enc.hex_str(ripemd160("abcdefghijklmnopqrstuvwxyz")) == "f71c27109c692c1b56bbdceb5b9d2865b3708dbc"
+    assert std.enc.hex_str(ripemd160("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")) == "12a053384a9c0c88e405a06c27dcf49ada62eb2b"
+
+    let b55: Vec<u8> = Vec.filled(55, 'A')
+    let b56: Vec<u8> = Vec.filled(56, 'A')
+    assert std.enc.hex_str(ripemd160(b55)) == "c4cf09138ab0b859b70c321375557430649190b4"
+    assert std.enc.hex_str(ripemd160(b56)) == "6da64c99dd269139248fa73adfb40e19b8722196"
+}
+
+test "public-child vs private-child derivation equivalence and hardened/depth guards" {
+    let seed: Vec<u8> = hex_bytes("000102030405060708090a0b0c0d0e0f")?
+    let m: ExtendedPrivKey = master_from_seed(seed)?
+    let acct: ExtendedPrivKey = derive_path(m, "m/0'/1/2'")?
+    let acct_pub: ExtendedPubKey = acct.neuter()?
+
+    let indices: [u32; 5] = [0u32, 1u32, 2u32, 1000000000u32, 2147483647u32]
+    for i in 0..5 {
+        let idx: u32 = indices[i]
+        let priv_child: ExtendedPrivKey = derive_child_priv(acct, idx)?
+        let pub_from_priv: ExtendedPubKey = priv_child.neuter()?
+        let pub_from_pub: ExtendedPubKey = derive_child_pub(acct_pub, idx)?
+        assert pub_from_priv == pub_from_pub
+        assert encode_xpub(pub_from_priv)? == encode_xpub(pub_from_pub)?
+
+        // Two-level watch-only public derivation equivalence
+        let priv_grandchild: ExtendedPrivKey = derive_child_priv(priv_child, 7u32)?
+        let pub_grandchild: ExtendedPubKey = derive_child_pub(pub_from_pub, 7u32)?
+        assert priv_grandchild.neuter()? == pub_grandchild
+    }
+
+    // Hardened indices must be rejected on public derivation
+    assert_err(try derive_child_pub(acct_pub, HARDENED_BIT), Error.HardenedDerivationFromPublic)
+    assert_err(try derive_child_pub(acct_pub, HARDENED_BIT | 1u32), Error.HardenedDerivationFromPublic)
+    assert_err(try derive_child_pub(acct_pub, 0xFFFF_FFFFu32), Error.HardenedDerivationFromPublic)
+
+    // Depth 255 guard on both private and public derivation
+    let deep_priv: ExtendedPrivKey = ExtendedPrivKey {
+        depth: 255u8,
+        parent_fp: acct.parent_fp,
+        child_num: acct.child_num,
+        chain_code: acct.chain_code,
+        key: acct.key,
+    }
+    let deep_pub: ExtendedPubKey = deep_priv.neuter()?
+    assert_err(try derive_child_priv(deep_priv, 0u32), Error.MaxDepthExceeded)
+    assert_err(try derive_child_priv(deep_priv, HARDENED_BIT), Error.MaxDepthExceeded)
+    assert_err(try derive_child_pub(deep_pub, 0u32), Error.MaxDepthExceeded)
+}
+
+test "secp256k1 pubkey derivation, scalar_add_mod_n, point_add_compressed, and U256 edge cases" {
+    let zero32: [u8; 32] = [0u8; 32]
+    let one32: [u8; 32] = U256_ONE.to_be_bytes()
+    let two32: [u8; 32] = U256.from_u64(2).to_be_bytes()
+    let three32: [u8; 32] = U256.from_u64(3).to_be_bytes()
+    let n_bytes: [u8; 32] = SECP256K1_N.to_be_bytes()
+    let n_minus_1: [u8; 32] = mod_sub(SECP256K1_N, U256_ONE, SECP256K1_N).to_be_bytes()
+    let max32: [u8; 32] = [0xFFu8; 32]
+
+    let g1: [u8; 33] = privkey_to_compressed_pubkey(one32)?
+    let g2: [u8; 33] = privkey_to_compressed_pubkey(two32)?
+    let g5: [u8; 33] = privkey_to_compressed_pubkey(U256.from_u64(5).to_be_bytes())?
+    assert std.enc.hex_str(g1) == "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+    assert std.enc.hex_str(g2) == "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+    assert std.enc.hex_str(g5) == "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+
+    // (N - 1) * G = -G = (Gx, p - Gy) which flips parity from 0x02 to 0x03
+    let neg_g: [u8; 33] = privkey_to_compressed_pubkey(n_minus_1)?
+    assert neg_g[0] == 0x03u8
+    for i in 1..33 {
+        assert neg_g[i] == g1[i]
+    }
+
+    // Invalid private scalars rejected
+    assert_err(try privkey_to_compressed_pubkey(zero32), Error.InvalidPrivateKey)
+    assert_err(try privkey_to_compressed_pubkey(n_bytes), Error.InvalidPrivateKey)
+    assert_err(try privkey_to_compressed_pubkey(max32), Error.InvalidPrivateKey)
+
+    // scalar_add_mod_n normal, modular wrap, and invalid rejections
+    assert scalar_add_mod_n(two32, three32)? == U256.from_u64(5).to_be_bytes()
+    assert scalar_add_mod_n(n_minus_1, two32)? == one32
+    assert_err(try scalar_add_mod_n(zero32, one32), Error.InvalidScalar)
+    assert_err(try scalar_add_mod_n(one32, zero32), Error.InvalidScalar)
+    assert_err(try scalar_add_mod_n(n_bytes, one32), Error.InvalidScalar)
+    assert_err(try scalar_add_mod_n(one32, n_bytes), Error.InvalidScalar)
+    assert_err(try scalar_add_mod_n(n_minus_1, one32), Error.InvalidScalar)
+
+    // point_add_compressed: distinct addition, doubling (G + 1*G == 2G), and infinity rejection (G + (N-1)*G)
+    assert point_add_compressed(g2, three32)? == g5
+    assert point_add_compressed(g1, one32)? == g2
+    assert_err(try point_add_compressed(g1, n_minus_1), Error.InvalidPublicKey)
+    assert_err(try point_add_compressed(g1, zero32), Error.InvalidScalar)
+    assert_err(try point_add_compressed(g1, n_bytes), Error.InvalidScalar)
+
+    // Decompression invalid prefixes, x >= p, and quadratic non-residue x = 5
+    let bad_prefix: [u8; 33] = g1
+    bad_prefix[0] = 0x04u8
+    assert_err(try decompress_pubkey(bad_prefix), Error.InvalidPublicKey)
+    let bad_x_p: [u8; 33] = [0u8; 33]
+    bad_x_p[0] = 0x02u8
+    let p_bytes: [u8; 32] = SECP256K1_P.to_be_bytes()
+    for i in 0..32 {
+        bad_x_p[1 + i] = p_bytes[i]
+    }
+    assert_err(try decompress_pubkey(bad_x_p), Error.InvalidPublicKey)
+    // x = P + 1: non-canonical x >= P whose reduced value x = 1 IS on-curve
+    bad_x_p[32] = 0x30u8
+    assert_err(try decompress_pubkey(bad_x_p), Error.InvalidPublicKey)
+    let non_res: [u8; 33] = [0u8; 33]
+    non_res[0] = 0x02u8
+    non_res[32] = 5u8
+    assert_err(try decompress_pubkey(non_res), Error.InvalidPublicKey)
+
+    // U256 edge cases: bad byte length, bit out of range, fe_neg(0), fe_mul(P-1, P-1) == 1, fe_inv
+    assert_err(try U256.from_be_bytes([0u8; 31]), Error.InvalidLength)
+    assert U256.cmp_u256(U256.from_u64(2), U256_ONE) == Ordering.Greater
+    assert U256.cmp_u256(U256_ONE, U256_ONE) == Ordering.Equal
+    assert U256.cmp_u256(U256_ONE, U256.from_u64(2)) == Ordering.Less
+    assert !U256_ONE.bit(256)
+    assert fe_neg(U256_ZERO) == U256_ZERO
+    let p_minus_1: U256 = fe_sub(SECP256K1_P, U256_ONE)
+    assert fe_mul(p_minus_1, p_minus_1) == U256_ONE
+    let sample: U256 = U256 { d: [0x1234_5678_9ABC_DEF0u64, 0xFEDC_BA98_7654_3210u64, 0x0011_2233_4455_6677u64, 0x8899_AABB_CCDD_EEFFu64] }
+    assert fe_mul(sample, fe_inv(sample)) == U256_ONE
+    assert fe_add(sample, fe_neg(sample)) == U256_ZERO
+}
+
+test "BIP-32/BIP-44 path parser positive and strict negative cases" {
+    assert parse_derivation_path("m")?.is_empty()
+
+    let p1: Vec<u32> = parse_derivation_path("m/44'/60'/0'/0/0")?
+    assert p1.len() == 5
+    assert p1[0] == (44u32 | HARDENED_BIT)
+    assert p1[1] == (60u32 | HARDENED_BIT)
+    assert p1[2] == (0u32 | HARDENED_BIT)
+    assert p1[3] == 0u32
+    assert p1[4] == 0u32
+
+    let p2: Vec<u32> = parse_derivation_path("m/0h/1H/9'/2147483647/2147483647'")?
+    assert p2.len() == 5
+    assert p2[0] == (0u32 | HARDENED_BIT)
+    assert p2[1] == (1u32 | HARDENED_BIT)
+    assert p2[2] == (9u32 | HARDENED_BIT)
+    assert p2[3] == 2147483647u32
+    assert p2[4] == (2147483647u32 | HARDENED_BIT)
+
+    let bad_paths: [str; 19] = [
+        "",
+        "M",
+        "0",
+        "/0",
+        "mx",
+        "m/",
+        "m//",
+        "m/0/",
+        "m//0",
+        "m/'",
+        "m/h",
+        "m/0''",
+        "m/01",
+        "m/00",
+        "m/2147483648",
+        "m/2147483648'",
+        "m/9999999999999",
+        "m/-1",
+        "m/0/abc",
+    ]
+    for i in 0..19 {
+        assert_err(try parse_derivation_path(bad_paths[i]), Error.InvalidPath)
+    }
+
+    // 256-segment path exceeds u8 max depth
+    let deep_buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(600)
+    deep_buf.push_str("m")
+    for _ in 0..256 {
+        deep_buf.push_str("/0")
+    }
+    let deep_path: str = deep_buf.to_str() ?? ""
+    assert_err(try parse_derivation_path(deep_path), Error.MaxDepthExceeded)
+}
+
+test "Base58Check, xprv/xpub corruption rejection, seed length guards, and best-effort wipe()" {
+    // Leading zeros and empty payload roundtrip
+    let empty_b58: str = base58check_encode([])
+    assert base58check_decode(empty_b58)?.is_empty()
+    let z_payload: [u8; 5] = [0u8, 0u8, 0x01u8, 0x02u8, 0xFFu8]
+    let z_enc: str = base58check_encode(z_payload)
+    assert z_enc.starts_with("11")
+    let z_dec: Vec<u8> = base58check_decode(z_enc)?
+    assert z_dec.len() == 5
+    for i in 0..5 {
+        assert z_dec[i] == z_payload[i]
+    }
+
+    // Invalid Base58 characters and short strings
+    assert_err(try base58check_decode(""), Error.InvalidBase58)
+    assert_err(try base58check_decode("111"), Error.InvalidBase58)
+    assert_err(try base58check_decode("0OIl"), Error.InvalidBase58)
+    assert_err(try base58check_decode("xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMP0i"), Error.InvalidBase58)
+
+    // Corrupted checksum (last char changed 'i' -> 'j')
+    assert_err(
+        try decode_xprv("xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHj"),
+        Error.InvalidChecksum,
+    )
+    assert_err(
+        try decode_xpub("xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet9"),
+        Error.InvalidChecksum,
+    )
+
+    // Version mismatch (xpub passed to decode_xprv and vice versa)
+    let tv1_xprv: str = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi"
+    let tv1_xpub: str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8"
+    assert_err(try decode_xprv(tv1_xpub), Error.InvalidVersion)
+    assert_err(try decode_xpub(tv1_xprv), Error.InvalidVersion)
+
+    // Wrong payload length (valid Base58Check, not 78 bytes)
+    let short_b58: str = base58check_encode([1u8, 2u8, 3u8, 4u8])
+    assert_err(try decode_xprv(short_b58), Error.InvalidLength)
+    assert_err(try decode_xpub(short_b58), Error.InvalidLength)
+
+    // BIP-32 structural validation: depth 0 with non-zero parent_fp or non-zero child_num
+    let bad_hdr_prv: [u8; 78] = [0u8; 78]
+    bad_hdr_prv[0] = 0x04u8
+    bad_hdr_prv[1] = 0x88u8
+    bad_hdr_prv[2] = 0xADu8
+    bad_hdr_prv[3] = 0xE4u8
+    bad_hdr_prv[5] = 0x01u8 // non-zero parent_fp at depth 0
+    bad_hdr_prv[77] = 0x01u8
+    assert_err(try decode_xprv(base58check_encode(bad_hdr_prv)), Error.InvalidKeyData)
+
+    // xprv with non-zero key prefix byte 0x01 instead of 0x00
+    bad_hdr_prv[5] = 0x00u8
+    bad_hdr_prv[45] = 0x01u8
+    assert_err(try decode_xprv(base58check_encode(bad_hdr_prv)), Error.InvalidKeyData)
+
+    // xprv with key == 0
+    bad_hdr_prv[45] = 0x00u8
+    bad_hdr_prv[77] = 0x00u8
+    assert_err(try decode_xprv(base58check_encode(bad_hdr_prv)), Error.InvalidPrivateKey)
+
+    // xpub with depth 0 & non-zero child_num
+    let bad_hdr_pub: [u8; 78] = [0u8; 78]
+    bad_hdr_pub[0] = 0x04u8
+    bad_hdr_pub[1] = 0x88u8
+    bad_hdr_pub[2] = 0xB2u8
+    bad_hdr_pub[3] = 0x1Eu8
+    bad_hdr_pub[12] = 0x01u8 // non-zero child_num at depth 0
+    assert_err(try decode_xpub(base58check_encode(bad_hdr_pub)), Error.InvalidKeyData)
+
+    // xpub with invalid compressed key bytes
+    bad_hdr_pub[12] = 0x00u8
+    bad_hdr_pub[45] = 0x04u8
+    assert_err(try decode_xpub(base58check_encode(bad_hdr_pub)), Error.InvalidPublicKey)
+
+    // encode_xprv / encode_xpub reject invalid keys
+    let invalid_k: ExtendedPrivKey = ExtendedPrivKey {
+        depth: 0u8,
+        parent_fp: [0u8; 4],
+        child_num: 0u32,
+        chain_code: [0u8; 32],
+        key: [0u8; 32],
+    }
+    assert_err(try encode_xprv(invalid_k), Error.InvalidPrivateKey)
+    let invalid_p: ExtendedPubKey = ExtendedPubKey {
+        depth: 0u8,
+        parent_fp: [0u8; 4],
+        child_num: 0u32,
+        chain_code: [0u8; 32],
+        compressed_key: [0u8; 33],
+    }
+    assert_err(try encode_xpub(invalid_p), Error.InvalidPublicKey)
+
+    // master_from_seed rejects < 16 and > 64 bytes
+    assert_err(try master_from_seed([0u8; 15]), Error.InvalidSeedLength)
+    assert_err(try master_from_seed([0u8; 65]), Error.InvalidSeedLength)
+
+    // Best-effort wipe() clears all secret fields
+    let m: ExtendedPrivKey = decode_xprv(tv1_xprv)?
+    let child: ExtendedPrivKey = derive_child_priv(m, 1u32)?
+    assert child.depth == 1u8
+    assert child.child_num == 1u32
+    child.wipe()
+    assert child.depth == 0u8
+    assert child.child_num == 0u32
+    assert child.parent_fp == [0u8; 4]
+    assert child.chain_code == [0u8; 32]
+    assert child.key == [0u8; 32]
+}
+
+priv fn tape_limb(mut t: std.Tape) -> u64 {
+    let lo: u64 = t.pick(0x1_0000_0000u64)
+    let hi: u64 = t.pick(0x1_0000_0000u64)
+    lo | (hi << 32)
+}
+
+test "seeded fuzz: field identities, Base58Check roundtrip, and parsers never panic" (seed: u64, mut t: std.Tape) {
+    // 1. Random secp256k1 field arithmetic distributivity & additive inverse
+    let a: U256 = U256 { d: [tape_limb(mut t), tape_limb(mut t), tape_limb(mut t), tape_limb(mut t) & 0x7FFF_FFFF_FFFF_FFFFu64] }
+    let b: U256 = U256 { d: [tape_limb(mut t), tape_limb(mut t), tape_limb(mut t), tape_limb(mut t) & 0x7FFF_FFFF_FFFF_FFFFu64] }
+    let c: U256 = U256 { d: [tape_limb(mut t), tape_limb(mut t), tape_limb(mut t), tape_limb(mut t) & 0x7FFF_FFFF_FFFF_FFFFu64] }
+    assert fe_mul(a, fe_add(b, c)) == fe_add(fe_mul(a, b), fe_mul(a, c))
+    assert fe_sub(fe_add(a, b), b) == a
+
+    // 2. Random scalar addition commutativity modulo N (excluding zero)
+    let s1: U256 = U256 { d: [a.d[0] | 1u64, a.d[1], a.d[2], a.d[3] & 0x7FFF_FFFF_FFFF_FFFFu64] }
+    let s2: U256 = U256 { d: [b.d[0] | 1u64, b.d[1], b.d[2], b.d[3] & 0x7FFF_FFFF_FFFF_FFFFu64] }
+    let sum12: [u8; 32] = scalar_add_mod_n(s1.to_be_bytes(), s2.to_be_bytes())?
+    let sum21: [u8; 32] = scalar_add_mod_n(s2.to_be_bytes(), s1.to_be_bytes())?
+    assert sum12 == sum21
+
+    // 3. Random Base58Check roundtrip + corruption detection
+    let raw_len: u64 = t.pick(80)
+    let payload: Vec<u8> = Vec.with_capacity(raw_len)
+    for _ in 0..raw_len {
+        payload.push(t.pick(256).to_u8())
+    }
+    let encoded: str = base58check_encode(payload)
+    let decoded: Vec<u8> = base58check_decode(encoded)?
+    assert decoded.len() == raw_len
+    for i in 0..raw_len {
+        assert decoded[i] == payload[i]
+    }
+
+    // 4. Random ASCII strings never panic path parser or Base58/xprv/xpub decoders
+    let slen: u64 = t.pick(120)
+    let sbuf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(slen)
+    for _ in 0..slen {
+        sbuf.push_byte(t.pick(128).to_u8())
+    }
+    let s: str = sbuf.to_str() ?? ""
+    let _ = try parse_derivation_path(s)
+    let _ = try base58check_decode(s)
+    let _ = try decode_xprv(s)
+    let _ = try decode_xpub(s)
+
+    // 5. Random seed lengths and entropy checksum checks never panic
+    let _ = try master_from_seed(payload)
+    let _ = try validate_entropy_checksum(payload, t.pick(256).to_u8())
+    let _ = ripemd160(payload)
+}

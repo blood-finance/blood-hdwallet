@@ -1,0 +1,48 @@
+namespace blood_hdwallet
+
+/// Standard BIP-39 PBKDF2-HMAC-SHA512 iteration count.
+pub const BIP39_PBKDF2_ROUNDS: u32 = 2048u32
+
+/// Computes the BIP-39 SHA-256 entropy checksum bits for valid entropy lengths
+/// (16, 20, 24, 28, or 32 bytes corresponding to 128..=256 bits).
+pub fn entropy_checksum_bits(entropy: [u8]) -> u8 fails { Error } {
+    let n: u64 = entropy.len()
+    if n != 16 && n != 20 && n != 24 && n != 28 && n != 32 {
+        fail Error.InvalidEntropyLength
+    }
+    let cs_bits: u8 = (n / 4).to_u8()
+    let digest: [u8; 32] = std.crypto.sha256(entropy)
+    digest[0] >> (8u8 - cs_bits)
+}
+
+/// Validates a BIP-39 entropy checksum for 128/160/192/224/256-bit entropy.
+/// Fails with `Error.InvalidEntropyLength` if `entropy.len()` is not in `{16, 20, 24, 28, 32}`.
+/// Returns `true` iff `checksum_bits` equals the leading `ENT / 32` bits of `SHA-256(entropy)`.
+pub fn validate_entropy_checksum(entropy: [u8], checksum_bits: u8) -> bool fails { Error } {
+    let expected: u8 = entropy_checksum_bits(entropy)?
+    checksum_bits == expected
+}
+
+/// Derives a 64-byte BIP-39 binary seed from a mnemonic sentence and optional passphrase
+/// using PBKDF2-HMAC-SHA512 (2048 rounds, salt `"mnemonic" + passphrase`).
+///
+/// Note: Callers supplying non-ASCII mnemonics or passphrases must UTF-8 NFKD-normalize
+/// them prior to calling this function (English ASCII BIP-39 wordlists are already NFKD).
+pub fn mnemonic_to_seed(mnemonic: str, passphrase: str) -> [u8; 64] fails { Error } {
+    let salt: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8 + passphrase.len())
+    salt.push_str("mnemonic")
+    salt.push_str(passphrase)
+    let out: [u8; 64] = [0u8; 64]
+    let res: Result<(), std.crypto.Pbkdf2Error> = try std.crypto.pbkdf2_hmac_sha512_into(
+        mnemonic,
+        salt,
+        BIP39_PBKDF2_ROUNDS,
+        mut out,
+    )
+    std.crypto.Wipe.wipe_in_place(mut salt)
+    match res {
+        .Ok(_) => {}
+        .Err(_) => fail Error.Pbkdf2Failed
+    }
+    out
+}
