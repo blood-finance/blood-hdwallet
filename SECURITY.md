@@ -1,6 +1,6 @@
 # Security Policy (`blood-hdwallet`)
 
-> **Pre-Alpha / Unaudited — Do NOT Use for Real Mainnet Keys:** `blood-hdwallet` is built on pre-alpha `anomalyco/blood` (`v0.0.26`) using a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** side-channel hardened and **must not** be used to generate, derive, or store real mainnet wallets, seed phrases, or production private keys.
+> **Pre-Alpha / Unaudited — Do NOT Use for Real Mainnet Keys:** `blood-hdwallet` is built on pre-alpha `anomalyco/blood` (`v0.0.28`) using a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** side-channel hardened and **must not** be used to generate, derive, or store real mainnet wallets, seed phrases, or production private keys.
 
 ## Security Scope
 

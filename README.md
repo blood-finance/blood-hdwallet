@@ -2,13 +2,13 @@
 
 **A pure, deterministic, zero-capability (`caps: []`), zero-FFI BIP-32 / BIP-39 / BIP-44 hierarchical deterministic key derivation library written in [Blood](https://github.com/anomalyco/blood).**
 
-> **Experimental / Pre-Alpha — Unaudited — Do NOT Use for Real Mainnet Keys:** Built on pre-alpha `anomalyco/blood` (`v0.0.26`) with a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** constant-time or side-channel hardened and **must not** be used with real mainnet funds, seed phrases, or production private keys.
+> **Experimental / Pre-Alpha — Unaudited — Do NOT Use for Real Mainnet Keys:** Built on pre-alpha `anomalyco/blood` (`v0.0.28`) with a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** constant-time or side-channel hardened and **must not** be used with real mainnet funds, seed phrases, or production private keys.
 
 Declaring **`caps: []`** in `package.blood` with zero production `needs { ... }` host services ensures the HD wallet derivation engine stays explicitly isolated from `.Net`, `.Fs`, `.Clock`, `.Env`, `.Process`, and `.Random` ambient capabilities.
 
 ## Verification & Performance Scorecard
 
-| Axis | Verified Status (`Blood 0.0.26 #26b18274`, Apple Silicon) |
+| Axis | Verified Status (`Blood 0.0.28 #43475fb3` check/lint/test; fuzz/mutants/benches `0.0.26`, Apple Silicon) |
 | :--- | :--- |
 | **Capability Isolation** | `caps: []` · zero production `needs {}` · zero FFI · zero floats |
 | **Checks & Sanitizers** | `blood check --all-errors` · `0` lint (`{"lexicon": true}`) · 11/11 VM & `-O3` · `--guard=underflow` · `--asan` |
