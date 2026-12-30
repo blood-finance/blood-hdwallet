@@ -1,8 +1,8 @@
 # `blood-hdwallet`
 
-> **Experimental / Pre-Alpha — Unaudited — Do NOT Use for Real Mainnet Keys:** Built on pre-alpha `anomalyco/blood` (`v0.0.26`) with a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** constant-time or side-channel hardened and **must not** be used with real mainnet funds, seed phrases, or production private keys.
+**A pure, deterministic, zero-capability (`caps: []`), zero-FFI BIP-32 / BIP-39 / BIP-44 hierarchical deterministic key derivation library written in [Blood](https://github.com/anomalyco/blood).**
 
-**`blood-hdwallet`** is a pure, deterministic, zero-capability (`caps: []`), zero-FFI, zero-float BIP-32 / BIP-39 / BIP-44 hierarchical deterministic key derivation library written in [Blood](https://github.com/anomalyco/blood).
+> **Experimental / Pre-Alpha — Unaudited — Do NOT Use for Real Mainnet Keys:** Built on pre-alpha `anomalyco/blood` (`v0.0.26`) with a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** constant-time or side-channel hardened and **must not** be used with real mainnet funds, seed phrases, or production private keys.
 
 Declaring **`caps: []`** in `package.blood` with zero production `needs { ... }` host services ensures the HD wallet derivation engine stays explicitly isolated from `.Net`, `.Fs`, `.Clock`, `.Env`, `.Process`, and `.Random` ambient capabilities.
 
@@ -55,6 +55,8 @@ pub fn derive_eth_account_zero() -> str fails { blood_hdwallet.Error } {
     xpub
 }
 ```
+
+> Star `blood-hdwallet` to keep pure-Blood BIP-32/39/44 derivation and official TV1/TV2 test vectors handy.
 
 ## Verification & Benchmarks
 
