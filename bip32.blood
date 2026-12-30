@@ -9,6 +9,13 @@ pub const XPRV_VERSION_MAINNET: u32 = 0x0488_ADE4u32
 /// Bitcoin mainnet BIP-32 extended public key version bytes (`"xpub"`).
 pub const XPUB_VERSION_MAINNET: u32 = 0x0488_B21Eu32
 
+/// Maximum Base58Check encoded string length accepted by `base58check_decode`
+/// (bounds worst-case O(n^2) base-conversion work on untrusted inputs).
+pub const MAX_BASE58CHECK_LEN: u64 = 128
+
+/// Exact Base58Check encoded length of a mainnet BIP-32 `xprv` / `xpub` string (82 raw bytes).
+pub const XKEY_BASE58_LEN: u64 = 111
+
 priv const BASE58_ALPHABET: [u8; 58] = [
     '1', '2', '3', '4', '5', '6', '7', '8', '9',
     'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
@@ -273,11 +280,15 @@ pub fn base58check_encode(payload: [u8]) -> str {
     s
 }
 
-/// Decodes a Base58Check string, strictly verifying its 4-byte double-SHA-256 checksum.
+/// Decodes a Base58Check string (up to `MAX_BASE58CHECK_LEN` bytes), strictly verifying its
+/// 4-byte double-SHA-256 checksum.
 pub fn base58check_decode(encoded: str) -> Vec<u8> fails { Error } {
     let b: [u8] = encoded
     if b.len() == 0 {
         fail Error.InvalidBase58
+    }
+    if b.len() > MAX_BASE58CHECK_LEN {
+        fail Error.InvalidLength
     }
     let leading_ones: u64 = 0
     while leading_ones < b.len() && b[leading_ones] == '1' {
@@ -594,8 +605,15 @@ pub fn derive_path(master: ExtendedPrivKey, path: str) -> ExtendedPrivKey fails 
     cur
 }
 
+priv fn has_invalid_root_header(depth: u8, parent_fp: [u8; 4], child_num: u32) -> bool {
+    depth == 0u8 && (parent_fp != [0u8; 4] || child_num != 0u32)
+}
+
 /// Encodes an `ExtendedPrivKey` as a Base58Check mainnet `"xprv..."` string.
 pub fn encode_xprv(k: ExtendedPrivKey) -> str fails { Error } {
+    if has_invalid_root_header(k.depth, k.parent_fp, k.child_num) {
+        fail Error.InvalidKeyData
+    }
     let d: U256 = U256.from_be_bytes(k.key)?
     if d.is_zero() || U256.gte(d, SECP256K1_N) {
         fail Error.InvalidPrivateKey
@@ -623,6 +641,9 @@ pub fn encode_xprv(k: ExtendedPrivKey) -> str fails { Error } {
 
 /// Encodes an `ExtendedPubKey` as a Base58Check mainnet `"xpub..."` string.
 pub fn encode_xpub(k: ExtendedPubKey) -> str fails { Error } {
+    if has_invalid_root_header(k.depth, k.parent_fp, k.child_num) {
+        fail Error.InvalidKeyData
+    }
     let _ = decompress_pubkey(k.compressed_key)?
     let payload: [u8; 78] = [0u8; 78]
     store_be_u32(mut payload, 0, XPUB_VERSION_MAINNET)
@@ -642,6 +663,9 @@ pub fn encode_xpub(k: ExtendedPubKey) -> str fails { Error } {
 
 /// Decodes and validates a Base58Check mainnet `"xprv..."` string.
 pub fn decode_xprv(encoded: str) -> ExtendedPrivKey fails { Error } {
+    if encoded.len() != XKEY_BASE58_LEN {
+        fail Error.InvalidLength
+    }
     let raw: Vec<u8> = base58check_decode(encoded)?
     if raw.len() != 78 {
         std.crypto.Wipe.wipe_in_place(mut raw)
@@ -655,7 +679,7 @@ pub fn decode_xprv(encoded: str) -> ExtendedPrivKey fails { Error } {
     let depth: u8 = raw[4]
     let parent_fp: [u8; 4] = [raw[5], raw[6], raw[7], raw[8]]
     let child_num: u32 = load_be_u32(raw, 9)
-    if depth == 0u8 && (parent_fp != [0u8; 4] || child_num != 0u32) {
+    if has_invalid_root_header(depth, parent_fp, child_num) {
         std.crypto.Wipe.wipe_in_place(mut raw)
         fail Error.InvalidKeyData
     }
@@ -681,6 +705,9 @@ pub fn decode_xprv(encoded: str) -> ExtendedPrivKey fails { Error } {
 
 /// Decodes and validates a Base58Check mainnet `"xpub..."` string.
 pub fn decode_xpub(encoded: str) -> ExtendedPubKey fails { Error } {
+    if encoded.len() != XKEY_BASE58_LEN {
+        fail Error.InvalidLength
+    }
     let raw: Vec<u8> = base58check_decode(encoded)?
     if raw.len() != 78 {
         fail Error.InvalidLength
@@ -692,7 +719,7 @@ pub fn decode_xpub(encoded: str) -> ExtendedPubKey fails { Error } {
     let depth: u8 = raw[4]
     let parent_fp: [u8; 4] = [raw[5], raw[6], raw[7], raw[8]]
     let child_num: u32 = load_be_u32(raw, 9)
-    if depth == 0u8 && (parent_fp != [0u8; 4] || child_num != 0u32) {
+    if has_invalid_root_header(depth, parent_fp, child_num) {
         fail Error.InvalidKeyData
     }
     let chain_code: [u8; 32] = [0u8; 32]

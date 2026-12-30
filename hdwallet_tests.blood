@@ -41,6 +41,14 @@ priv fn assert_err<T>(res: Result<T, Error>, want: Error) {
     }
 }
 
+priv fn repeat_byte_str(ch: u8, n: u64) -> str {
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n)
+    for _ in 0..n {
+        buf.push_byte(ch)
+    }
+    buf.to_str() ?? ""
+}
+
 test "BIP-32 official Test Vector 1 (exact xprv & xpub across all 6 chains)" {
     let seed: Vec<u8> = hex_bytes("000102030405060708090a0b0c0d0e0f")?
     let m: ExtendedPrivKey = master_from_seed(seed)?
@@ -494,6 +502,88 @@ test "Base58Check, xprv/xpub corruption rejection, seed length guards, and best-
     assert child.key == [0u8; 32]
 }
 
+test "Base58Check DoS length cap, exact 111-byte xprv/xpub guard, and encode depth=0 invariants" {
+    // 1. Exact MAX_BASE58CHECK_LEN (128) succeeds; 129 and 10,000 fail immediately with InvalidLength
+    let p89: [u8; 89] = [0xFFu8; 89]
+    let b58_128: str = base58check_encode(p89)
+    assert b58_128.len() == MAX_BASE58CHECK_LEN
+    let dec89: Vec<u8> = base58check_decode(b58_128)?
+    assert dec89.len() == 89
+    assert dec89[0] == 0xFFu8 && dec89[88] == 0xFFu8
+
+    let p90: [u8; 90] = [0xFFu8; 90]
+    let b58_129: str = base58check_encode(p90)
+    assert b58_129.len() == MAX_BASE58CHECK_LEN + 1
+    assert_err(try base58check_decode(b58_129), Error.InvalidLength)
+    // Length cap must fire before Base58 character validation (129 invalid '0' chars -> InvalidLength)
+    assert_err(try base58check_decode(repeat_byte_str('0', MAX_BASE58CHECK_LEN + 1)), Error.InvalidLength)
+
+    // 10,000-byte 'z' DoS bomb rejected immediately by all three decoders
+    let bomb: str = repeat_byte_str('z', 10000)
+    assert_err(try base58check_decode(bomb), Error.InvalidLength)
+    assert_err(try decode_xprv(bomb), Error.InvalidLength)
+    assert_err(try decode_xpub(bomb), Error.InvalidLength)
+
+    // 2. decode_xprv / decode_xpub reject 110-byte and 112-byte strings immediately before Base58 decode
+    let z110: str = repeat_byte_str('z', 110)
+    let z112: str = repeat_byte_str('z', 112)
+    let bad110: str = repeat_byte_str('0', 110)
+    let bad112: str = repeat_byte_str('0', 112)
+    assert_err(try decode_xprv(z110), Error.InvalidLength)
+    assert_err(try decode_xprv(z112), Error.InvalidLength)
+    assert_err(try decode_xprv(bad110), Error.InvalidLength)
+    assert_err(try decode_xprv(bad112), Error.InvalidLength)
+    assert_err(try decode_xpub(z110), Error.InvalidLength)
+    assert_err(try decode_xpub(z112), Error.InvalidLength)
+    assert_err(try decode_xpub(bad110), Error.InvalidLength)
+    assert_err(try decode_xpub(bad112), Error.InvalidLength)
+
+    // Valid 111-char Base58Check whose decoded payload is 77 bytes (!= 78) still rejected with InvalidLength
+    let b58_111_short_payload: str = base58check_encode([0xFFu8; 77])
+    assert b58_111_short_payload.len() == XKEY_BASE58_LEN
+    assert_err(try decode_xprv(b58_111_short_payload), Error.InvalidLength)
+    assert_err(try decode_xpub(b58_111_short_payload), Error.InvalidLength)
+
+    // 3. encode_xprv / encode_xpub enforce BIP-32 depth == 0 structural invariants
+    let seed: Vec<u8> = hex_bytes("000102030405060708090a0b0c0d0e0f")?
+    let m: ExtendedPrivKey = master_from_seed(seed)?
+    let m_pub: ExtendedPubKey = m.neuter()?
+
+    let bad_fp_prv: ExtendedPrivKey = ExtendedPrivKey {
+        depth: 0u8,
+        parent_fp: [1u8, 0u8, 0u8, 0u8],
+        child_num: 0u32,
+        chain_code: m.chain_code,
+        key: m.key,
+    }
+    let bad_child_prv: ExtendedPrivKey = ExtendedPrivKey {
+        depth: 0u8,
+        parent_fp: [0u8; 4],
+        child_num: 1u32,
+        chain_code: m.chain_code,
+        key: m.key,
+    }
+    assert_err(try encode_xprv(bad_fp_prv), Error.InvalidKeyData)
+    assert_err(try encode_xprv(bad_child_prv), Error.InvalidKeyData)
+
+    let bad_fp_pub: ExtendedPubKey = ExtendedPubKey {
+        depth: 0u8,
+        parent_fp: [0u8, 0u8, 0u8, 1u8],
+        child_num: 0u32,
+        chain_code: m_pub.chain_code,
+        compressed_key: m_pub.compressed_key,
+    }
+    let bad_child_pub: ExtendedPubKey = ExtendedPubKey {
+        depth: 0u8,
+        parent_fp: [0u8; 4],
+        child_num: HARDENED_BIT,
+        chain_code: m_pub.chain_code,
+        compressed_key: m_pub.compressed_key,
+    }
+    assert_err(try encode_xpub(bad_fp_pub), Error.InvalidKeyData)
+    assert_err(try encode_xpub(bad_child_pub), Error.InvalidKeyData)
+}
+
 priv fn tape_limb(mut t: std.Tape) -> u64 {
     let lo: u64 = t.pick(0x1_0000_0000u64)
     let hi: u64 = t.pick(0x1_0000_0000u64)
@@ -529,7 +619,7 @@ test "seeded fuzz: field identities, Base58Check roundtrip, and parsers never pa
     }
 
     // 4. Random ASCII strings never panic path parser or Base58/xprv/xpub decoders
-    let slen: u64 = t.pick(120)
+    let slen: u64 = t.pick(140)
     let sbuf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(slen)
     for _ in 0..slen {
         sbuf.push_byte(t.pick(128).to_u8())

@@ -11,11 +11,11 @@ Declaring **`caps: []`** in `package.blood` with zero production `needs { ... }`
 | Axis | Verified Status (`Blood 0.0.26 #26b18274`, Apple Silicon) |
 | :--- | :--- |
 | **Capability Isolation** | `caps: []` · zero production `needs {}` · zero FFI · zero floats |
-| **Checks & Sanitizers** | `blood check --all-errors` · `0` lint (`{"lexicon": true}`) · 10/10 VM & `-O3` · `--guard=underflow` · `--asan` |
-| **Timed VM Fuzzing** | `blood test --fuzz 5s` — **0 failures** (1,347 cases / 29 corpus / 774 edges) |
-| **Mutation Testing** | [`blood-mutants`](https://github.com/jackrdye/blood-mutants) unfiltered: **94.95%** (188/198 killed, **0 unviable**, 0 timeouts) |
+| **Checks & Sanitizers** | `blood check --all-errors` · `0` lint (`{"lexicon": true}`) · 11/11 VM & `-O3` · `--guard=underflow` · `--asan` |
+| **Timed VM Fuzzing** | `blood test --fuzz 5s` — **0 failures** (1,405 cases / 26 corpus / 797 edges) |
+| **Mutation Testing** | [`blood-mutants`](https://github.com/jackrdye/blood-mutants) unfiltered: **95.02%** (191/201 killed, **0 unviable**, 0 timeouts) |
 | **Golden Vectors** | Official BIP-32 TV1 (6/6 `xprv`+`xpub`), TV2 (6/6 `xprv`+`xpub`), 5 BIP-39 PBKDF2-HMAC-SHA512 vectors, BIP-44 `m/44'/60'/0'/0/0`, 8 RIPEMD-160 vectors |
-| **Native `-O3` Speed** | `bench_bip32_derive_path` (`m/44'/60'/0'/0/0`): **756.1 µs/iter** (1.8 MiB RSS) · `bench_bip39_seed_12w`: **352.5 µs/iter** (1.8 MiB RSS) |
+| **Native `-O3` Speed** | `bench_bip32_derive_path` (`m/44'/60'/0'/0/0`): **765.2 µs/iter** (1.8 MiB RSS) · `bench_bip39_seed_12w`: **355.1 µs/iter** (1.8 MiB RSS) |
 
 ## Features (`v0.1.0`)
 
@@ -29,7 +29,7 @@ Declaring **`caps: []`** in `package.blood` with zero production `needs { ... }`
   - `derive_child_priv(parent, index)` (hardened `>= 0x8000_0000` and normal `< 0x8000_0000`, rejecting `depth == 255` and invalid child scalars).
   - `derive_child_pub(parent_pub, index)` (watch-only normal derivation; strictly rejects hardened indices and `depth == 255`).
   - Strict `parse_derivation_path(path)` & `derive_path(master, path)` supporting `'` / `h` / `H` hardened markers and rejecting empty paths, trailing/duplicate slashes, leading zeros, non-digits, indices `>= 2^31`, and depths `> 255`.
-  - Pure-Blood RIPEMD-160 (`ripemd160` / `hash160`) and Base58Check (`encode_xprv` / `encode_xpub` / `decode_xprv` / `decode_xpub`, mainnet versions `0x0488ADE4` / `0x0488B21E`, double-SHA-256 checksum, and BIP-32 structural validation).
+  - Pure-Blood RIPEMD-160 (`ripemd160` / `hash160`) and bounded Base58Check (`base58check_decode` capped at `MAX_BASE58CHECK_LEN = 128`; `encode_xprv` / `encode_xpub` / `decode_xprv` / `decode_xpub`, exact 111-byte mainnet `0x0488ADE4` / `0x0488B21E` check, double-SHA-256 checksum, and BIP-32 depth-0 structural validation on both encode and decode).
 
 ## Install
 
@@ -74,8 +74,8 @@ blood-mutants --repo . --workers 4 --fail-under 85
 
 | Benchmark | Sampled Median (`-O3`) | p95 | Peak RSS | Notes |
 | :--- | ---: | ---: | ---: | :--- |
-| `blood_hdwallet.bench_bip32_derive_path` | **756,118 ns/iter** (756.1 µs) | 765,660 ns/iter | 1.8 MiB | Master + 5-level BIP-44 derivation (`m/44'/60'/0'/0/0`) in pure zero-FFI Blood |
-| `blood_hdwallet.bench_bip39_seed_12w` | **352,486 ns/iter** (352.5 µs) | 354,987 ns/iter | 1.8 MiB | 12-word BIP-39 PBKDF2-HMAC-SHA512 (2,048 rounds) -> 64-byte seed |
+| `blood_hdwallet.bench_bip32_derive_path` | **765,234 ns/iter** (765.2 µs) | 774,137 ns/iter | 1.8 MiB | Master + 5-level BIP-44 derivation (`m/44'/60'/0'/0/0`) in pure zero-FFI Blood |
+| `blood_hdwallet.bench_bip39_seed_12w` | **355,127 ns/iter** (355.1 µs) | 358,870 ns/iter | 1.8 MiB | 12-word BIP-39 PBKDF2-HMAC-SHA512 (2,048 rounds) -> 64-byte seed |
 
 ## Contributing & Security
 
