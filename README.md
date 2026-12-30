@@ -1,10 +1,31 @@
-# `blood-hdwallet`
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
+    <img src="assets/banner-dark.svg" alt="blood-hdwallet — Offline BIP-32 / BIP-39 / BIP-44 HD key derivation with linear secret hygiene" width="100%" />
+  </picture>
+</div>
 
-**A pure, deterministic, zero-capability (`caps: []`), zero-FFI BIP-32 / BIP-39 / BIP-44 hierarchical deterministic key derivation library written in [Blood](https://github.com/anomalyco/blood).**
+<p align="center">
+  <strong>Offline BIP-32 / BIP-39 / BIP-44 HD key derivation with linear secret hygiene.</strong>
+</p>
 
-> **Experimental / Pre-Alpha — Unaudited — Do NOT Use for Real Mainnet Keys:** Built on pre-alpha `anomalyco/blood` (`v0.0.28`) with a pure-Blood **variable-time** double-and-add secp256k1 implementation, best-effort local zeroization (`wipe()`), and SHA-256 / HMAC-SHA512 / PBKDF2-HMAC-SHA512 from Blood's unaudited `std.crypto`. It is **not** constant-time or side-channel hardened and **must not** be used with real mainnet funds, seed phrases, or production private keys.
+<p align="center">
+  <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Blood-0.0.26-dc2626?style=flat-square" alt="Blood 0.0.26" /></a>
+  <img src="https://img.shields.io/badge/caps-none%20%5B%5D-dc2626?style=flat-square" alt="caps: []" />
+  <a href="https://github.com/jackrdye/blood-mutants"><img src="https://img.shields.io/badge/mutants-95.02%25-238636?style=flat-square" alt="Mutation kill rate 95.02%" /></a>
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-1f6feb?style=flat-square" alt="MIT OR Apache-2.0" /></a>
+</p>
 
-Declaring **`caps: []`** in `package.blood` with zero production `needs { ... }` host services ensures the HD wallet derivation engine stays explicitly isolated from `.Net`, `.Fs`, `.Clock`, `.Env`, `.Process`, and `.Random` ambient capabilities.
+<p align="center">
+  <a href="#verification--performance-scorecard">Scorecard</a> ·
+  <a href="#install">Quickstart</a> ·
+  <a href="#quick-example">Demo</a> ·
+  <a href="https://github.com/blood-finance">Blood Finance Org</a>
+</p>
+
+> [!WARNING]
+> **Pre-alpha / unaudited.** Built on pre-alpha `anomalyco/blood` (`v0.0.26`). Not audited and not intended for production real-money funds — use synthetic data only.
 
 ## Verification & Performance Scorecard
 
